@@ -8,7 +8,7 @@ from pytorch_lightning import Trainer
 from pytorch_lightning.utilities.seed import seed_everything
 from pytorch_lightning.callbacks import LearningRateMonitor
 
-from src.models.utils import AlphaRise, FilteringMlFlowLogger
+from src.models.utils import AlphaRise, FilteringMlFlowLogger, resolve_trainer_device
 from src.models.rmsn import RMSN
 
 logging.basicConfig(level=logging.INFO)
@@ -63,12 +63,13 @@ def main(args: DictConfig):
     if args.model.propensity_treatment.tune_hparams:
         propensity_treatment.finetune(resources_per_trial=args.model.propensity_treatment.resources_per_trial)
 
-    propensity_treatment_trainer = Trainer(gpus=eval(str(args.exp.gpus)),
-                                           logger=mlf_logger,
+    propensity_treatment_trainer = Trainer(logger=mlf_logger,
                                            max_epochs=args.exp.max_epochs,
                                            callbacks=prop_treatment_callbacks,
+                                           checkpoint_callback=False,
                                            gradient_clip_val=args.model.propensity_treatment.max_grad_norm,
-                                           terminate_on_nan=True)
+                                           terminate_on_nan=True,
+                                           **resolve_trainer_device(args, logger))
     propensity_treatment_trainer.fit(propensity_treatment)
 
     # Validation BCE
@@ -97,12 +98,13 @@ def main(args: DictConfig):
     if args.model.propensity_history.tune_hparams:
         propensity_history.finetune(resources_per_trial=args.model.propensity_history.resources_per_trial)
 
-    propensity_history_trainer = Trainer(gpus=eval(str(args.exp.gpus)),
-                                         logger=mlf_logger,
+    propensity_history_trainer = Trainer(logger=mlf_logger,
                                          max_epochs=args.exp.max_epochs,
                                          callbacks=propensity_history_callbacks,
+                                         checkpoint_callback=False,
                                          gradient_clip_val=args.model.propensity_history.max_grad_norm,
-                                         terminate_on_nan=True)
+                                         terminate_on_nan=True,
+                                         **resolve_trainer_device(args, logger))
     propensity_history_trainer.fit(propensity_history)
 
     # Validation BCE
@@ -132,12 +134,13 @@ def main(args: DictConfig):
     if args.model.encoder.tune_hparams:
         encoder.finetune(resources_per_trial=args.model.encoder.resources_per_trial)
 
-    encoder_trainer = Trainer(gpus=eval(str(args.exp.gpus)),
-                              logger=mlf_logger,
+    encoder_trainer = Trainer(logger=mlf_logger,
                               max_epochs=args.exp.max_epochs,
                               callbacks=encoder_callbacks,
+                              checkpoint_callback=False,
                               gradient_clip_val=args.model.encoder.max_grad_norm,
-                              terminate_on_nan=True)
+                              terminate_on_nan=True,
+                              **resolve_trainer_device(args, logger))
     encoder_trainer.fit(encoder)
     encoder_results = {}
 
@@ -181,12 +184,13 @@ def main(args: DictConfig):
         if args.model.decoder.tune_hparams:
             decoder.finetune(resources_per_trial=args.model.decoder.resources_per_trial)
 
-        decoder_trainer = Trainer(gpus=eval(str(args.exp.gpus)),
-                                  logger=mlf_logger,
+        decoder_trainer = Trainer(logger=mlf_logger,
                                   max_epochs=args.exp.max_epochs,
                                   gradient_clip_val=args.model.decoder.max_grad_norm,
                                   callbacks=decoder_callbacks,
-                                  terminate_on_nan=True)
+                                  checkpoint_callback=False,
+                                  terminate_on_nan=True,
+                                  **resolve_trainer_device(args, logger))
         decoder_trainer.fit(decoder)
 
         # Validation factual rmse
@@ -219,4 +223,3 @@ def main(args: DictConfig):
 
 if __name__ == "__main__":
     main()
-

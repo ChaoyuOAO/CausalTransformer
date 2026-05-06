@@ -1,5 +1,7 @@
 import logging
+from pathlib import Path
 import hydra
+import numpy as np
 import torch
 from omegaconf import DictConfig, OmegaConf
 from hydra.utils import instantiate
@@ -8,11 +10,14 @@ from pytorch_lightning import Trainer
 from pytorch_lightning.utilities.seed import seed_everything
 from pytorch_lightning.callbacks import LearningRateMonitor
 
-from src.models.utils import AlphaRise, FilteringMlFlowLogger
+from src.models.utils import AlphaRise, FilteringMlFlowLogger, resolve_trainer_device
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 torch.set_default_dtype(torch.double)
+
+if not hasattr(np, "Inf"):
+    np.Inf = np.inf
 
 
 @hydra.main(config_name=f'config.yaml', config_path='../config/')
@@ -61,9 +66,18 @@ def main(args: DictConfig):
     if args.model.g_net.tune_hparams:
         model.finetune(resources_per_trial=args.model.g_net.resources_per_trial)
 
-    trainer = Trainer(gpus=eval(str(args.exp.gpus)), logger=mlf_logger, max_epochs=args.exp.max_epochs, callbacks=model_callbacks,
-                      terminate_on_nan=True)
+    trainer = Trainer(logger=mlf_logger,
+                      max_epochs=args.exp.max_epochs,
+                      callbacks=model_callbacks,
+                      checkpoint_callback=False,
+                      terminate_on_nan=True,
+                      **resolve_trainer_device(args, logger))
     trainer.fit(model)
+    checkpoint_dir = Path("checkpoints")
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = checkpoint_dir / "last.ckpt"
+    trainer.save_checkpoint(str(checkpoint_path))
+    logger.info(f"Saved checkpoint to {checkpoint_path.resolve()}")
 
     # Validation factual rmse
     val_rmse_orig, val_rmse_all = model.get_normalised_masked_rmse(dataset_collection.val_f)
@@ -121,4 +135,3 @@ def main(args: DictConfig):
 
 if __name__ == "__main__":
     main()
-

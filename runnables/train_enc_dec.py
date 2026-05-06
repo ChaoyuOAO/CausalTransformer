@@ -8,7 +8,7 @@ from pytorch_lightning import Trainer
 from pytorch_lightning.utilities.seed import seed_everything
 from pytorch_lightning.callbacks import LearningRateMonitor
 
-from src.models.utils import AlphaRise, FilteringMlFlowLogger
+from src.models.utils import AlphaRise, FilteringMlFlowLogger, resolve_trainer_device
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -61,8 +61,12 @@ def main(args: DictConfig):
     if args.model.encoder.tune_hparams:
         encoder.finetune(resources_per_trial=args.model.encoder.resources_per_trial)
 
-    encoder_trainer = Trainer(gpus=eval(str(args.exp.gpus)), logger=mlf_logger, max_epochs=args.exp.max_epochs,
-                              callbacks=encoder_callbacks, terminate_on_nan=True)
+    encoder_trainer = Trainer(logger=mlf_logger,
+                              max_epochs=args.exp.max_epochs,
+                              callbacks=encoder_callbacks,
+                              checkpoint_callback=False,
+                              terminate_on_nan=True,
+                              **resolve_trainer_device(args, logger))
     encoder_trainer.fit(encoder)
     encoder_results = {}
 
@@ -108,8 +112,12 @@ def main(args: DictConfig):
         if args.model.decoder.tune_hparams:
             decoder.finetune(resources_per_trial=args.model.decoder.resources_per_trial)
 
-        decoder_trainer = Trainer(gpus=eval(str(args.exp.gpus)), logger=mlf_logger, max_epochs=args.exp.max_epochs,
-                                  callbacks=decoder_callbacks, terminate_on_nan=True)
+        decoder_trainer = Trainer(logger=mlf_logger,
+                                  max_epochs=args.exp.max_epochs,
+                                  callbacks=decoder_callbacks,
+                                  checkpoint_callback=False,
+                                  terminate_on_nan=True,
+                                  **resolve_trainer_device(args, logger))
         decoder_trainer.fit(decoder)
 
         # Validation factual rmse
@@ -141,4 +149,3 @@ def main(args: DictConfig):
 
 if __name__ == "__main__":
     main()
-

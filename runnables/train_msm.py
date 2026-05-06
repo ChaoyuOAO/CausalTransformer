@@ -50,18 +50,18 @@ def main(args: DictConfig):
 
     # ============================== Nominator (treatment propensity network) ==============================
     propensity_treatment = instantiate(args.model.propensity_treatment, args, dataset_collection, _recursive_=False)
-    mlf_logger.log_hyperparams(propensity_treatment.hparams)
+    mlf_logger.log_hyperparams(propensity_treatment.hparams) if args.exp.logging else None
     propensity_treatment.fit()
 
     # ============================== Denominator (history propensity network) ==============================
     propensity_history = instantiate(args.model.propensity_history, args, dataset_collection, _recursive_=False)
-    mlf_logger.log_hyperparams(propensity_history.hparams)
+    mlf_logger.log_hyperparams(propensity_history.hparams) if args.exp.logging else None
     propensity_history.fit()
 
     # ============================== Initialisation & Training of Encoder ==============================
     msm_regressor = instantiate(args.model.msm_regressor, args, propensity_treatment, propensity_history, dataset_collection,
                                 _recursive_=False)
-    mlf_logger.log_hyperparams(msm_regressor.hparams)
+    mlf_logger.log_hyperparams(msm_regressor.hparams) if args.exp.logging else None
     msm_regressor.fit()
     encoder_results = {}
 
@@ -110,4 +110,3 @@ def main(args: DictConfig):
 
 if __name__ == "__main__":
     main()
-

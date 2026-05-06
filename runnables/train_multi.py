@@ -8,7 +8,7 @@ from pytorch_lightning import Trainer
 from pytorch_lightning.utilities.seed import seed_everything
 from pytorch_lightning.callbacks import LearningRateMonitor
 
-from src.models.utils import AlphaRise, FilteringMlFlowLogger
+from src.models.utils import AlphaRise, FilteringMlFlowLogger, resolve_trainer_device
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -59,9 +59,13 @@ def main(args: DictConfig):
     if args.model.multi.tune_hparams:
         multimodel.finetune(resources_per_trial=args.model.multi.resources_per_trial)
 
-    multimodel_trainer = Trainer(gpus=eval(str(args.exp.gpus)), logger=mlf_logger, max_epochs=args.exp.max_epochs,
-                                 callbacks=multimodel_callbacks, terminate_on_nan=True,
-                                 gradient_clip_val=args.model.multi.max_grad_norm)
+    multimodel_trainer = Trainer(logger=mlf_logger,
+                                 max_epochs=args.exp.max_epochs,
+                                 callbacks=multimodel_callbacks,
+                                 checkpoint_callback=False,
+                                 terminate_on_nan=True,
+                                 gradient_clip_val=args.model.multi.max_grad_norm,
+                                 **resolve_trainer_device(args, logger))
     multimodel_trainer.fit(multimodel)
 
     # Validation factual rmse
@@ -123,4 +127,3 @@ def main(args: DictConfig):
 
 if __name__ == "__main__":
     main()
-

@@ -1,3 +1,4 @@
+import platform
 import torch
 from torch import nn
 import numpy as np
@@ -8,6 +9,40 @@ from pytorch_lightning.loggers import MLFlowLogger
 from pytorch_lightning.utilities import rank_zero_only
 from copy import deepcopy
 from typing import List
+
+
+def _parse_requested_gpus(gpus):
+    if gpus is None:
+        return None
+    if isinstance(gpus, int):
+        return gpus
+    if isinstance(gpus, (list, tuple)):
+        return list(gpus)
+    if isinstance(gpus, str):
+        return eval(gpus)
+    return gpus
+
+
+def resolve_trainer_device(args, logger):
+    """
+    Build Trainer device kwargs that work on CUDA machines and gracefully
+    fall back to CPU on Apple Silicon / non-CUDA environments.
+    """
+    requested_gpus = _parse_requested_gpus(getattr(args.exp, 'gpus', None))
+
+    if torch.cuda.is_available():
+        if requested_gpus in (None, [], 0):
+            logger.info('CUDA is available, but no GPU was requested. Using CPU training.')
+            return {}
+        return {'gpus': requested_gpus}
+
+    if platform.system() == 'Darwin' and hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
+        logger.info('MPS is available on this Mac, but pytorch-lightning==1.4.5 in this repo does not support '
+                    'the MPS accelerator. Falling back to CPU training.')
+        return {}
+
+    logger.info('CUDA is not available. Falling back to CPU training.')
+    return {}
 
 
 def grad_reverse(x, scale=1.0):

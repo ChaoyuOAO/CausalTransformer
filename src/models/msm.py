@@ -97,7 +97,9 @@ class MSMPropensityTreatment(MSM):
         logger.info(f'Input size of {self.model_type}: {self.input_size}')
         self.output_size = self.dim_treatments
 
-        self.propensity_treatment = MultiOutputClassifier(LogisticRegression(penalty='none', max_iter=args.exp.max_epochs))
+        self.propensity_treatment = MultiOutputClassifier(
+            LogisticRegression(C=np.inf, max_iter=args.exp.max_epochs)
+        )
         self.save_hyperparameters(args)
 
     def get_inputs(self, dataset: Dataset) -> np.array:
@@ -140,7 +142,9 @@ class MSMPropensityHistory(MSM):
         logger.info(f'Input size of {self.model_type}: {self.input_size}')
         self.output_size = self.dim_treatments
 
-        self.propensity_history = MultiOutputClassifier(LogisticRegression(penalty='none', max_iter=args.exp.max_epochs))
+        self.propensity_history = MultiOutputClassifier(
+            LogisticRegression(C=np.inf, max_iter=args.exp.max_epochs)
+        )
         self.save_hyperparameters(args)
 
     def get_inputs(self, dataset: Dataset, projection_horizon=0) -> np.array:
